@@ -5,15 +5,15 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using BepInEx;
 
-[BepInPlugin("com.user.gtag.grassmod", "Grass Mod", "1.0.0")]
-public class GrassModPlugin : BaseUnityPlugin
+[BepInPlugin("com.vladyslav.gtag.lavshader", "lav shader", "0.0")]
+public class LavShaderPlugin : BaseUnityPlugin
 {
     private Material _grassMaterial;
     private HashSet<string> _loggedPitGeoMaterials = new HashSet<string>();
 
     void Awake()
     {
-        Logger.LogInfo("Grass Mod Initialized");
+        Logger.LogInfo("lav shader Initialized");
     }
 
     void Start()
@@ -173,11 +173,11 @@ public class GrassModPlugin : BaseUnityPlugin
                 continue;
             }
 
-            // Logic B: UnityTempFile- combined check
+            // Logic B: UnityTempFile- check
             string name = renderer.gameObject.name.ToLower();
-            if (name.StartsWith("unitytempfile-") && name.Contains("combined"))
+            if (name.StartsWith("unitytempfile-"))
             {
-                Vector3 pos = renderer.transform.position;
+                Vector3 pos = renderer.bounds.center;
                 Vector3 extents = renderer.bounds.extents;
 
                 // Check dimensions: wide and flat
@@ -188,16 +188,13 @@ public class GrassModPlugin : BaseUnityPlugin
 
                 if (isWideAndFlat && dist < 10f)
                 {
-                    // Since we checked 'changed' above, we know 'mats' doesn't have pitground.
-                    // But if any slot in sharedMaterials is not null, we can just replace all non-nulls
-                    // or specifically the ones that were "combined" meshes.
-                    // To be safe, we replace all slots in this specific renderer.
                     for (int i = 0; i < mats.Length; i++)
                     {
                         if (mats[i] != null) mats[i] = _grassMaterial;
                     }
                     renderer.sharedMaterials = mats;
                     updatedCount++;
+                    Logger.LogInfo($"Applied grass to combined floor: {renderer.gameObject.name}");
                 }
             }
         }

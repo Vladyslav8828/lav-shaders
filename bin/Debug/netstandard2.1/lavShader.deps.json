@@ -7,7 +7,7 @@
   "targets": {
     ".NETStandard,Version=v2.1": {},
     ".NETStandard,Version=v2.1/": {
-      "GrassMod/1.0.0": {
+      "lavShader/1.0.0": {
         "dependencies": {
           "0Harmony": "2.9.0.0",
           "BepInEx": "5.4.23.5",
@@ -17,7 +17,7 @@
           "UnityEngine.InputLegacyModule": "0.0.0.0"
         },
         "runtime": {
-          "GrassMod.dll": {}
+          "lavShader.dll": {}
         }
       },
       "0Harmony/2.9.0.0": {
@@ -607,7 +607,7 @@
     }
   },
   "libraries": {
-    "GrassMod/1.0.0": {
+    "lavShader/1.0.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

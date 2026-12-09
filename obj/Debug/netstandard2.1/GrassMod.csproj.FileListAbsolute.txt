@@ -3,9 +3,6 @@ C:\Users\Vladyslav\Desktop\gtagshader\obj\Debug\netstandard2.1\GrassMod.Assembly
 C:\Users\Vladyslav\Desktop\gtagshader\obj\Debug\netstandard2.1\GrassMod.AssemblyInfo.cs
 C:\Users\Vladyslav\Desktop\gtagshader\obj\Debug\netstandard2.1\GrassMod.csproj.CoreCompileInputs.cache
 C:\Users\Vladyslav\Desktop\gtagshader\obj\Debug\netstandard2.1\GrassMod.csproj.AssemblyReference.cache
-C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\GrassMod.deps.json
-C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\GrassMod.dll
-C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\GrassMod.pdb
 C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\0Harmony.dll
 C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\BepInEx.dll
 C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\UnityEngine.AssetBundleModule.dll
@@ -84,5 +81,9 @@ C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\0Harmony.xml
 C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\MonoMod.Utils.xml
 C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\MonoMod.RuntimeDetour.xml
 C:\Users\Vladyslav\Desktop\gtagshader\obj\Debug\netstandard2.1\GrassMod.csproj.Up2Date
-C:\Users\Vladyslav\Desktop\gtagshader\obj\Debug\netstandard2.1\GrassMod.dll
-C:\Users\Vladyslav\Desktop\gtagshader\obj\Debug\netstandard2.1\GrassMod.pdb
+C:\Users\Vladyslav\Desktop\gtagshader\obj\Debug\netstandard2.1\GrassMod.sourcelink.json
+C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\lavShader.deps.json
+C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\lavShader.dll
+C:\Users\Vladyslav\Desktop\gtagshader\bin\Debug\netstandard2.1\lavShader.pdb
+C:\Users\Vladyslav\Desktop\gtagshader\obj\Debug\netstandard2.1\lavShader.dll
+C:\Users\Vladyslav\Desktop\gtagshader\obj\Debug\netstandard2.1\lavShader.pdb

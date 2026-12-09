@@ -13,9 +13,9 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\Vladyslav\\Desktop\\gtagshader\\GrassMod.csproj",
-      "projectName": "GrassMod",
-      "projectPath": "C:\\Users\\Vladyslav\\Desktop\\gtagshader\\GrassMod.csproj",
+      "projectUniqueName": "C:\\Users\\Vladyslav\\Desktop\\gtagshader\\lavShader.csproj",
+      "projectName": "lavShader",
+      "projectPath": "C:\\Users\\Vladyslav\\Desktop\\gtagshader\\lavShader.csproj",
       "packagesPath": "C:\\Users\\Vladyslav\\.nuget\\packages\\",
       "outputPath": "C:\\Users\\Vladyslav\\Desktop\\gtagshader\\obj\\",
       "projectStyle": "PackageReference",
