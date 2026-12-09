@@ -1,4 +1,4 @@
-# Project: gtagshader
+# Project: lav shaders
 
 ## Environment
 - Platform: Windows 11
