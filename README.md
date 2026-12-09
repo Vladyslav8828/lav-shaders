@@ -16,7 +16,7 @@ A custom 3D waving grass shader and plugin for Gorilla Tag, designed for the Uni
 
 ## Installation
 1. Place the `lav_shader` AssetBundle in your `BepInEx/plugins` folder.
-2. Place `lavshader.dll` in your `BepInEx/plugins` folder.
+2. Place `lavShader.dll` in your `BepInEx/plugins` folder.
 3. Launch Gorilla Tag. The mod will automatically initialize and apply the shader to the environment.
 
 ## Credits
