@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("lavShader")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+7892e003c9ff73e53431cf18e76fc091d6a7460c")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8b0ad8ae9d7c60e7d5e9fded400ea46de21f8538")]
 [assembly: System.Reflection.AssemblyProductAttribute("lavShader")]
 [assembly: System.Reflection.AssemblyTitleAttribute("lavShader")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
