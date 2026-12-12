@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\Vladyslav\\Desktop\\gtagshader\\lavShader.csproj": {}
+    "C:\\Users\\Vladyslav\\Desktop\\lavShader\\lavShader.csproj": {}
   },
   "projects": {
-    "C:\\Users\\Vladyslav\\Desktop\\gtagshader\\lavShader.csproj": {
+    "C:\\Users\\Vladyslav\\Desktop\\lavShader\\lavShader.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\Vladyslav\\Desktop\\gtagshader\\lavShader.csproj",
+        "projectUniqueName": "C:\\Users\\Vladyslav\\Desktop\\lavShader\\lavShader.csproj",
         "projectName": "lavShader",
-        "projectPath": "C:\\Users\\Vladyslav\\Desktop\\gtagshader\\lavShader.csproj",
+        "projectPath": "C:\\Users\\Vladyslav\\Desktop\\lavShader\\lavShader.csproj",
         "packagesPath": "C:\\Users\\Vladyslav\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\Vladyslav\\Desktop\\gtagshader\\obj\\",
+        "outputPath": "C:\\Users\\Vladyslav\\Desktop\\lavShader\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Vladyslav\\AppData\\Roaming\\NuGet\\NuGet.Config"

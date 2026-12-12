@@ -48,6 +48,11 @@ Shader "EclipseGrass"
             TEXTURE2D_ARRAY(_BaseMap_Atlas);
             SAMPLER(sampler_BaseMap_Atlas);
 
+            TEXTURE2D(_ObstacleHeightMap);
+            SAMPLER(sampler_ObstacleHeightMap);
+            float4 _ObstacleMapBounds;
+            float _UseObstacleMap;
+
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -112,6 +117,23 @@ Shader "EclipseGrass"
                 float3 p3 = frac(float3(p.xyx) * 0.1031);
                 p3 += dot(p3, p3.yzx + 33.33);
                 return frac((p3.x + p3.y) * p3.z);
+            }
+
+            float GetOverheadClearanceScale(float3 worldPos)
+            {
+                if (_UseObstacleMap < 0.5) return 1.0;
+
+                float2 uv = (worldPos.xz - _ObstacleMapBounds.xy) / max(float2(0.001, 0.001), _ObstacleMapBounds.zw);
+                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
+
+                float obstacleY = SAMPLE_TEXTURE2D_LOD(_ObstacleHeightMap, sampler_ObstacleHeightMap, uv, 0).r;
+                float clearance = obstacleY - worldPos.y;
+
+                if (clearance > -0.05 && clearance < (_GrassHeight + 0.18))
+                {
+                    return saturate((clearance - 0.03) / max(0.05, _GrassHeight));
+                }
+                return 1.0;
             }
 
             ControlPoint vert(Attributes input)
@@ -222,59 +244,57 @@ Shader "EclipseGrass"
                     float w_c = sqrtR1 * r2;
 
                     float3 p = w_a * a + w_b * b + w_c * c;
+
+                    float clearanceScale = GetOverheadClearanceScale(p);
+                    if (clearanceScale <= 0.05) continue;
+
                     float3 blade_uv = v0.uv * w_a + v1.uv * w_b + v2.uv * w_c;
 
                     float angle = Hash12(seed + 29.1) * 6.2831853;
-                    float heightScale = 0.7 + Hash12(seed + 53.7) * 0.6;
+                    float heightScale = (0.7 + Hash12(seed + 53.7) * 0.6) * clearanceScale;
                     float3 side = tangent * cos(angle) + bitangent * sin(angle);
 
                     float wave = sin(_Time.y * _WindSpeed + (p.x + p.z) * 1.8);
                     float3 windOffset = float3(
-                        wave * _WindStrength * 0.25,
+                        wave * _WindStrength * 0.25 * clearanceScale,
                         0.0,
-                        cos(_Time.y * _WindSpeed * 0.85 + p.z * 1.4) * _WindStrength * 0.15
-                    );
-
-                    float3 baseLeft = p - side * halfW;
-                    float3 baseRight = p + side * halfW;
-                    float3 tip = p + faceNormal * (_GrassHeight * heightScale) + windOffset;
-
-                    outStream.Append(CreateVertex(baseLeft, _BottomColor, blade_uv, v0));
-                    outStream.Append(CreateVertex(baseRight, _BottomColor, blade_uv, v0));
-                    outStream.Append(CreateVertex(tip, _TopColor, blade_uv, v0));
-                    outStream.RestartStrip();
-                }
-            }
-
-            half4 frag(g2f input) : SV_Target
-            {
-                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-
-                half3 surfaceCol;
-                if (_UseAtlas > 0.5)
-                {
-                    float slice = (_BaseMap_AtlasSliceSource > 0.5) ? round(input.uv.z) : round(_BaseMap_AtlasSlice);
-                    surfaceCol = SAMPLE_TEXTURE2D_ARRAY_LOD(_BaseMap_Atlas, sampler_BaseMap_Atlas, input.uv.xy, slice, 0).rgb;
-                }
-                else
-                {
-                    surfaceCol = SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, input.uv.xy, 0).rgb;
-                }
-
-                surfaceCol *= _BaseColor.rgb;
-
-                half3 finalColor;
-                if (distance(input.color.rgb, _BottomColor.rgb) < 0.01)
-                {
-                    finalColor = surfaceCol * _RootDarkness;
-                }
-                else
-                {
-                    finalColor = saturate(surfaceCol * _TipBrightness);
-                }
-                return half4(finalColor, 1.0);
-            }
-            ENDHLSL
-        }
-    }
+cos(_Time.y * _WindSpeed * 0.85 + p.z * 1.4) * _WindStrength * 0.15 * clearanceScale
+);
+float3 baseLeft = p - side * halfW;
+float3 baseRight = p + side * halfW;
+float3 tip = p + faceNormal * (_GrassHeight * heightScale) + windOffset;
+outStream.Append(CreateVertex(baseLeft, _BottomColor, blade_uv, v0));
+outStream.Append(CreateVertex(baseRight, _BottomColor, blade_uv, v0));
+outStream.Append(CreateVertex(tip, _TopColor, blade_uv, v0));
+outStream.RestartStrip();
+}
+}
+half4 frag(g2f input) : SV_Target
+{
+UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+half3 surfaceCol;
+if (_UseAtlas > 0.5)
+{
+float slice = (_BaseMap_AtlasSliceSource > 0.5) ? round(input.uv.z) : round(_BaseMap_AtlasSlice);
+surfaceCol = SAMPLE_TEXTURE2D_ARRAY_LOD(_BaseMap_Atlas, sampler_BaseMap_Atlas, input.uv.xy, slice, 0).rgb;
+}
+else
+{
+surfaceCol = SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, input.uv.xy, 0).rgb;
+}
+surfaceCol *= _BaseColor.rgb;
+half3 finalColor;
+if (distance(input.color.rgb, _BottomColor.rgb) < 0.01)
+{
+finalColor = surfaceCol * _RootDarkness;
+}
+else
+{
+finalColor = saturate(surfaceCol * _TipBrightness);
+}
+return half4(finalColor, 1.0);
+}
+ENDHLSL
+}
+}
 }
