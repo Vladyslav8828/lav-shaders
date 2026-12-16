@@ -32,3 +32,14 @@ A mod for Gorilla Tag that implements a custom grass shader (`EclipseGrass`). It
 - The mod uses a repeating loop to ensure shaders are applied even as the environment changes or scene loads.
 - The AssetBundle handles the grass material and its associated textures.
 - `EclipseGrass.cs` is a new component related to the grass logic.
+- Current version in the mod is `0.3.0` (`BepInPlugin` version in `lavShaderPlugin.cs`).
+- `EclipseGrass.cs` currently replaces the old heightmap obstacle system with a per-vertex `Color.a` mask:
+  - `BakeHeightmap`, `_obstacleTex`, `_ObstacleHeightMap`, `_ObstacleMapBounds`, and `_UseObstacleMap` are no longer used.
+  - Converted ground renderers get `mesh.colors` updated once per readable shared `Mesh`, tracked with `_processedGroundMeshes`.
+  - `ApplyVertexObstacleMask(renderer)` is called after `pitgeo` material changes and after successful `CombinedFloor` material changes.
+  - The mask uses upward `SphereCast`s from each vertex and treats non-player, non-ground blockers as overhead obstacles (`a = 0`); otherwise it defaults to `a = 1`.
+- `EclipseGrass.shader` is URP-tuned and avoids the non-URP constructs listed above.
+- Current blade-slope cutoff is `faceNormal.y < 0.75`, so only flat/gently-sloped ground spawns blades.
+- Combined floor logic targets atlas slices `14` (Winter), `17` (Summer), and `52` (Fall), with `_BaseMap_AtlasSliceSource == 1` also allowed.
+- Non-solid Christmas decor and angled props should be skipped via mesh bounds/slice checks, vertex alpha mask, and shader alpha-sum sub-triangle filtering.
+- Last verified build succeeded with `0 Warning(s)` and `0 Error(s)`.
