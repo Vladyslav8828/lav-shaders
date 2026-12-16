@@ -8,7 +8,7 @@ using lavShaders;
 
 namespace lavShaders
 {
-    [BepInPlugin("com.vladyslav.gtag.lavshader", "lav shader", "0.2.0")]
+    [BepInPlugin("com.vladyslav.gtag.lavshader", "lav shader", "0.3.0")]
     public class LavShaderPlugin : BaseUnityPlugin
     {
         private Material _grassMaterial;

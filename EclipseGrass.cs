@@ -13,19 +13,14 @@ namespace lavShaders
     {
         private Dictionary<Material, Material> _clonedMaterials;
         private HashSet<string> _loggedAffected;
-        private bool _heightmapBaked = false;
-        private float _lastBakeTime = -1f;
-        private Vector3 _lastBakePos = new Vector3(float.MinValue, 0, float.MinValue);
-        private Texture2D _obstacleTex;
+        private HashSet<Mesh> _processedGroundMeshes;
 
         public EclipseGrass(Dictionary<Material, Material> clonedMaterials, HashSet<string> loggedAffected)
         {
             _clonedMaterials = clonedMaterials;
             _loggedAffected = loggedAffected;
 
-            _obstacleTex = new Texture2D(128, 128, TextureFormat.RFloat, false);
-            _obstacleTex.wrapMode = TextureWrapMode.Clamp;
-            _obstacleTex.filterMode = FilterMode.Bilinear;
+            _processedGroundMeshes = new HashSet<Mesh>();
         }
 
         private bool IsBanned(string name)
@@ -54,6 +49,12 @@ namespace lavShaders
                    lower.Contains("snowball") ||
                    lower.Contains("snowman") ||
                    lower.Contains("gift") ||
+                   lower.Contains("candy") ||
+                   lower.Contains("cane") ||
+                   lower.Contains("ornament") ||
+                   lower.Contains("present") ||
+                   lower.Contains("icicle") ||
+                   lower.Contains("branch") ||
                    lower.Contains("concrete");
         }
 
@@ -63,7 +64,6 @@ namespace lavShaders
             string lower = name.ToLower();
             return lower.Contains("pitground") ||
                    lower.Contains("grass") ||
-                   lower.Contains("snow") ||
                    lower.Contains("sand") ||
                    lower.Contains("bush") ||
                    lower.Contains("leaf") ||
@@ -122,62 +122,76 @@ namespace lavShaders
             }
         }
 
-        private void BakeHeightmap(Material grassMaterial)
+        private bool IsPlayerCollider(Collider collider)
         {
-            Camera mainCam = Camera.main;
-            if (mainCam == null) return;
+            if (collider == null || collider.isTrigger) return true;
+            if (collider.transform.root == null) return false;
 
-            Vector3 camPos = mainCam.transform.position;
-            if (_heightmapBaked && Vector3.Distance(camPos, _lastBakePos) < 4f) return;
+            string rootName = collider.transform.root.name.ToLower();
+            if (rootName.Contains("gorilla")) return true;
+            if (collider.gameObject.layer == LayerMask.NameToLayer("Gorilla Object")) return true;
+            if (collider.gameObject.layer == LayerMask.NameToLayer("Player")) return true;
 
-            float minX = camPos.x - 12f;
-            float minZ = camPos.z - 12f;
-            float maxX = minX + 24f;
-            float maxZ = minZ + 24f;
+            return false;
+        }
 
-            for (int y = 0; y < 128; y++)
+        private bool IsGroundCollider(Collider collider)
+        {
+            if (collider == null) return false;
+
+            string name = collider.transform.root != null ? collider.transform.root.name.ToLower() : collider.gameObject.name.ToLower();
+            if (name.Contains("terrain") || name.Contains("pitground") || name.Contains("pitgeo") || name.Contains("ground") || name.Contains("floor")) return true;
+
+            Transform current = collider.transform;
+            while (current != null)
             {
-                for (int x = 0; x < 128; x++)
+                string parentName = current.name.ToLower();
+                if (parentName.Contains("terrain") || parentName.Contains("pitground") || parentName.Contains("pitgeo") || parentName.Contains("ground") || parentName.Contains("floor")) return true;
+                current = current.parent;
+            }
+
+            return false;
+        }
+
+        private bool HasObstacleAbove(Vector3 worldPos)
+        {
+            return Physics.SphereCast(
+                worldPos + Vector3.up * 0.05f,
+                0.35f,
+                Vector3.up,
+                out RaycastHit hit,
+                0.45f,
+                ~0,
+                QueryTriggerInteraction.Ignore
+            ) && !IsPlayerCollider(hit.collider) && !IsGroundCollider(hit.collider);
+        }
+
+        private void ApplyVertexObstacleMask(MeshRenderer renderer)
+        {
+            MeshFilter filter = renderer.GetComponent<MeshFilter>();
+            if (filter == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable) return;
+            if (_processedGroundMeshes.Contains(filter.sharedMesh)) return;
+
+            Vector3[] vertices = filter.sharedMesh.vertices;
+            Color[] colors = filter.sharedMesh.colors;
+            bool hasColors = colors != null && colors.Length == vertices.Length;
+            if (!hasColors)
+            {
+                colors = new Color[vertices.Length];
+                for (int i = 0; i < vertices.Length; i++)
                 {
-                    float worldX = minX + (x / 128f) * 24f;
-                    float worldZ = minZ + (y / 128f) * 24f;
-                    Vector3 rayOrigin = new Vector3(worldX, camPos.y + 15f, worldZ);
-                    RaycastHit[] hits = Physics.RaycastAll(rayOrigin, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore);
-
-                    float groundY = float.MaxValue;
-                    foreach (var hit in hits)
-                    {
-                        if (!hit.collider.isTrigger && !hit.collider.gameObject.name.ToLower().Contains("leaf"))
-                        {
-                            groundY = Mathf.Min(groundY, hit.point.y);
-                        }
-                    }
-
-                    float obstacleY = 9999f;
-                    foreach (var hit in hits)
-                    {
-                        if (!hit.collider.isTrigger && !hit.collider.gameObject.name.ToLower().Contains("leaf"))
-                        {
-                            if (hit.point.y > groundY + 0.02f && hit.point.y < 9999f)
-                            {
-                                if (hit.point.y < obstacleY) obstacleY = hit.point.y;
-                            }
-                        }
-                    }
-
-                    _obstacleTex.SetPixel(x, y, new Color(obstacleY, 0f, 0f, 1f));
+                    colors[i] = Color.white;
                 }
             }
-            _obstacleTex.Apply();
 
-            Shader.SetGlobalTexture("_ObstacleHeightMap", _obstacleTex);
-            Shader.SetGlobalVector("_ObstacleMapBounds", new Vector4(minX, minZ, 24f, 24f));
-            Shader.SetGlobalFloat("_UseObstacleMap", 1f);
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector3 worldPos = filter.transform.TransformPoint(vertices[i]);
+                colors[i].a = HasObstacleAbove(worldPos) ? 0f : 1f;
+            }
 
-            _heightmapBaked = true;
-            _lastBakeTime = Time.time;
-            _lastBakePos = camPos;
-            UnityEngine.Debug.Log("Heightmap baked successfully.");
+            filter.sharedMesh.colors = colors;
+            _processedGroundMeshes.Add(filter.sharedMesh);
         }
 
         public void Apply(Material grassMaterial, Dictionary<Material, Material> clonedMaterials, HashSet<string> loggedAffected)
@@ -186,11 +200,6 @@ namespace lavShaders
             _loggedAffected = loggedAffected;
 
             Shader grassShader = grassMaterial.shader;
-
-            if (!_heightmapBaked || (Time.time - _lastBakeTime > 6f))
-            {
-                BakeHeightmap(grassMaterial);
-            }
 
             GameObject pitGeo = GameObject.Find("Environment Objects/LocalObjects_Prefab/Forest/Terrain/pitgeo");
             if (pitGeo != null)
@@ -211,7 +220,11 @@ namespace lavShaders
                             changed = true;
                         }
                     }
-                    if (changed) renderer.sharedMaterials = mats;
+                    if (changed)
+                    {
+                        ApplyVertexObstacleMask(renderer);
+                        renderer.sharedMaterials = mats;
+                    }
                 }
             }
 
@@ -237,6 +250,7 @@ namespace lavShaders
 
                 if (changed)
                 {
+                    ApplyVertexObstacleMask(renderer);
                     renderer.sharedMaterials = mats;
                     continue;
                 }
@@ -244,13 +258,11 @@ namespace lavShaders
                 string objLower = renderer.gameObject.name.ToLower();
                 if (objLower.StartsWith("unitytempfile-"))
                 {
-                    Vector3 pos = renderer.bounds.center;
                     Vector3 extents = renderer.bounds.extents;
 
-                    bool isWideAndFlat = extents.x > 20f && extents.z > 20f && extents.y < 10f;
-                    float dist = Vector3.Distance(pos, new Vector3(-54.78f, 1.67f, -59.79f));
+                    bool isWideAndFlat = extents.x > 25f && extents.z > 25f && extents.y < 35f;
 
-                    if (isWideAndFlat && dist < 10f)
+                    if (isWideAndFlat)
                     {
                         bool combinedChanged = false;
                         for (int i = 0; i < mats.Length; i++)
@@ -261,7 +273,11 @@ namespace lavShaders
                             int slice = mats[i].HasProperty("_BaseMap_AtlasSlice")
                                 ? Mathf.RoundToInt(mats[i].GetFloat("_BaseMap_AtlasSlice"))
                                 : -1;
-                            if (slice != 17 && slice != 52) continue;
+                            int sliceSource = mats[i].HasProperty("_BaseMap_AtlasSliceSource")
+                                ? Mathf.RoundToInt(mats[i].GetFloat("_BaseMap_AtlasSliceSource"))
+                                : 0;
+                            UnityEngine.Debug.Log($"[CombinedFloorSlot] Obj='{renderer.gameObject.name}' Slot[{i}] Mat='{mats[i].name}' Slice={slice}");
+                            if (sliceSource != 1 && slice != 14 && slice != 17 && slice != 52) continue;
 
                             LogAffected("CombinedFloor", renderer.gameObject.name, mats[i], i);
                             mats[i] = GetClonedGrassMaterial(mats[i], grassMaterial);
@@ -269,6 +285,7 @@ namespace lavShaders
                         }
                         if (combinedChanged)
                         {
+                            ApplyVertexObstacleMask(renderer);
                             renderer.sharedMaterials = mats;
                         }
                     }

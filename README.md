@@ -20,7 +20,7 @@ A custom 3D waving grass shader and plugin for Gorilla Tag, designed for the Uni
 3. Launch Gorilla Tag. The mod will automatically initialize and apply the shader to the environment.
 
 ## Credits
-- **Model**: gemma4:12b
+- **Model**: gemma4:12b and Nex-N2-mini
 - **Prompt Engineering**: Gemini 4 Hydrogen
 - **Development**: Vladyslav
 

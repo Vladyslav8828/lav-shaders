@@ -48,16 +48,13 @@ Shader "EclipseGrass"
             TEXTURE2D_ARRAY(_BaseMap_Atlas);
             SAMPLER(sampler_BaseMap_Atlas);
 
-            TEXTURE2D(_ObstacleHeightMap);
-            SAMPLER(sampler_ObstacleHeightMap);
-            float4 _ObstacleMapBounds;
-            float _UseObstacleMap;
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float3 uv : TEXCOORD0;
+                float4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -66,6 +63,7 @@ Shader "EclipseGrass"
                 float3 positionWS : INTERNALTESSPOS;
                 float3 uv : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
+                float4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -81,6 +79,7 @@ Shader "EclipseGrass"
                 float3 uv : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
+                float4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -119,23 +118,6 @@ Shader "EclipseGrass"
                 return frac((p3.x + p3.y) * p3.z);
             }
 
-            float GetOverheadClearanceScale(float3 worldPos)
-            {
-                if (_UseObstacleMap < 0.5) return 1.0;
-
-                float2 uv = (worldPos.xz - _ObstacleMapBounds.xy) / max(float2(0.001, 0.001), _ObstacleMapBounds.zw);
-                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
-
-                float obstacleY = SAMPLE_TEXTURE2D_LOD(_ObstacleHeightMap, sampler_ObstacleHeightMap, uv, 0).r;
-                float clearance = obstacleY - worldPos.y;
-
-                if (clearance > -0.05 && clearance < (_GrassHeight + 0.18))
-                {
-                    return saturate((clearance - 0.03) / max(0.05, _GrassHeight));
-                }
-                return 1.0;
-            }
-
             ControlPoint vert(Attributes input)
             {
                 ControlPoint output = (ControlPoint)0;
@@ -146,6 +128,7 @@ Shader "EclipseGrass"
                 output.uv = float3(TRANSFORM_TEX(input.uv.xy, _BaseMap), input.uv.z);
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.color = input.color;
                 return output;
             }
 
@@ -153,7 +136,7 @@ Shader "EclipseGrass"
             {
                 TessFactors f;
                 float3 faceNormal = normalize(patch[0].normalWS + patch[1].normalWS + patch[2].normalWS);
-                float tess = (faceNormal.y < 0.45) ? 1.0 : max(1.0, _TessellationFactor);
+                float tess = (faceNormal.y < 0.75) ? 1.0 : max(1.0, _TessellationFactor);
 
                 f.edge[0] = tess;
                 f.edge[1] = tess;
@@ -191,6 +174,7 @@ Shader "EclipseGrass"
                 );
 
                 output.uv = patch[0].uv * bary.x + patch[1].uv * bary.y + patch[2].uv * bary.z;
+                output.color = patch[0].color * bary.x + patch[1].color * bary.y + patch[2].color * bary.z;
                 return output;
             }
 
@@ -202,6 +186,11 @@ Shader "EclipseGrass"
                 output.color = color;
                 output.uv = uv;
                 return output;
+            }
+
+            g2f CreateVertex(float3 positionWS, float3 uv, d2g templateVert)
+            {
+                return CreateVertex(positionWS, templateVert.color, uv, templateVert);
             }
 
             [maxvertexcount(36)]
@@ -218,13 +207,17 @@ Shader "EclipseGrass"
                 float3 b = v1.positionWS;
                 float3 c = v2.positionWS;
 
-                outStream.Append(CreateVertex(a, _BottomColor, v0.uv, v0));
-                outStream.Append(CreateVertex(b, _BottomColor, v1.uv, v1));
-                outStream.Append(CreateVertex(c, _BottomColor, v2.uv, v2));
+                outStream.Append(CreateVertex(a, v0.uv, v0));
+                outStream.Append(CreateVertex(b, v1.uv, v1));
+                outStream.Append(CreateVertex(c, v2.uv, v2));
                 outStream.RestartStrip();
 
                 float3 faceNormal = normalize(v0.normalWS + v1.normalWS + v2.normalWS);
-                if (faceNormal.y < 0.45) return;
+                if (faceNormal.y < 0.75) return;
+                if (v0.color.a + v1.color.a + v2.color.a < 1.5) return;
+
+                int triSlice = (_BaseMap_AtlasSliceSource > 0.5) ? (int)round(v0.uv.z) : (int)round(_BaseMap_AtlasSlice);
+                if (_UseAtlas > 0.5 && triSlice != 14 && triSlice != 17 && triSlice != 52) return;
 
                 float3 tangent = normalize(cross(faceNormal, float3(0.0, 0.0, 1.0)) + float3(0.001, 0.0, 0.0));
                 float3 bitangent = cross(faceNormal, tangent);
@@ -245,20 +238,17 @@ Shader "EclipseGrass"
 
                     float3 p = w_a * a + w_b * b + w_c * c;
 
-                    float clearanceScale = GetOverheadClearanceScale(p);
-                    if (clearanceScale <= 0.05) continue;
-
                     float3 blade_uv = v0.uv * w_a + v1.uv * w_b + v2.uv * w_c;
 
                     float angle = Hash12(seed + 29.1) * 6.2831853;
-                    float heightScale = (0.7 + Hash12(seed + 53.7) * 0.6) * clearanceScale;
+                    float heightScale = (0.7 + Hash12(seed + 53.7) * 0.6);
                     float3 side = tangent * cos(angle) + bitangent * sin(angle);
 
                     float wave = sin(_Time.y * _WindSpeed + (p.x + p.z) * 1.8);
                     float3 windOffset = float3(
-                        wave * _WindStrength * 0.25 * clearanceScale,
+                        wave * _WindStrength * 0.25 * heightScale,
                         0.0,
-cos(_Time.y * _WindSpeed * 0.85 + p.z * 1.4) * _WindStrength * 0.15 * clearanceScale
+cos(_Time.y * _WindSpeed * 0.85 + p.z * 1.4) * _WindStrength * 0.15 * heightScale
 );
 float3 baseLeft = p - side * halfW;
 float3 baseRight = p + side * halfW;
