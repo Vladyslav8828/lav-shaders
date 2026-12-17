@@ -41,5 +41,7 @@ A mod for Gorilla Tag that implements a custom grass shader (`EclipseGrass`). It
 - `EclipseGrass.shader` is URP-tuned and avoids the non-URP constructs listed above.
 - Current blade-slope cutoff is `faceNormal.y < 0.75`, so only flat/gently-sloped ground spawns blades.
 - Combined floor logic targets atlas slices `14` (Winter), `17` (Summer), and `52` (Fall), with `_BaseMap_AtlasSliceSource == 1` also allowed.
-- Non-solid Christmas decor and angled props should be skipped via mesh bounds/slice checks, vertex alpha mask, and shader alpha-sum sub-triangle filtering.
+- Root-to-tip shading uses `input.bladeT` in `frag` with `lerp(_RootDarkness, _TipBrightness, pow(saturate(input.bladeT), 0.75))`; `bladeT` is `0.0` on ground/root vertices and `1.0` on tips.
+- Non-solid Christmas decor and angled props should be skipped via mesh bounds/slice checks, shader alpha-sum sub-triangle filtering, and blocked collider range tests.
+- Slide/bridge/ramp-like blockers are packed into `_BlockedCenters`, `_BlockedExtents`, and `_BlockedCount` on the CPU and checked in `geom` to skip blade emission poke-throughs.
 - Last verified build succeeded with `0 Warning(s)` and `0 Error(s)`.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace lavShaders
@@ -13,14 +14,11 @@ namespace lavShaders
     {
         private Dictionary<Material, Material> _clonedMaterials;
         private HashSet<string> _loggedAffected;
-        private HashSet<Mesh> _processedGroundMeshes;
 
         public EclipseGrass(Dictionary<Material, Material> clonedMaterials, HashSet<string> loggedAffected)
         {
             _clonedMaterials = clonedMaterials;
             _loggedAffected = loggedAffected;
-
-            _processedGroundMeshes = new HashSet<Mesh>();
         }
 
         private bool IsBanned(string name)
@@ -122,78 +120,6 @@ namespace lavShaders
             }
         }
 
-        private bool IsPlayerCollider(Collider collider)
-        {
-            if (collider == null || collider.isTrigger) return true;
-            if (collider.transform.root == null) return false;
-
-            string rootName = collider.transform.root.name.ToLower();
-            if (rootName.Contains("gorilla")) return true;
-            if (collider.gameObject.layer == LayerMask.NameToLayer("Gorilla Object")) return true;
-            if (collider.gameObject.layer == LayerMask.NameToLayer("Player")) return true;
-
-            return false;
-        }
-
-        private bool IsGroundCollider(Collider collider)
-        {
-            if (collider == null) return false;
-
-            string name = collider.transform.root != null ? collider.transform.root.name.ToLower() : collider.gameObject.name.ToLower();
-            if (name.Contains("terrain") || name.Contains("pitground") || name.Contains("pitgeo") || name.Contains("ground") || name.Contains("floor")) return true;
-
-            Transform current = collider.transform;
-            while (current != null)
-            {
-                string parentName = current.name.ToLower();
-                if (parentName.Contains("terrain") || parentName.Contains("pitground") || parentName.Contains("pitgeo") || parentName.Contains("ground") || parentName.Contains("floor")) return true;
-                current = current.parent;
-            }
-
-            return false;
-        }
-
-        private bool HasObstacleAbove(Vector3 worldPos)
-        {
-            return Physics.SphereCast(
-                worldPos + Vector3.up * 0.05f,
-                0.35f,
-                Vector3.up,
-                out RaycastHit hit,
-                0.45f,
-                ~0,
-                QueryTriggerInteraction.Ignore
-            ) && !IsPlayerCollider(hit.collider) && !IsGroundCollider(hit.collider);
-        }
-
-        private void ApplyVertexObstacleMask(MeshRenderer renderer)
-        {
-            MeshFilter filter = renderer.GetComponent<MeshFilter>();
-            if (filter == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable) return;
-            if (_processedGroundMeshes.Contains(filter.sharedMesh)) return;
-
-            Vector3[] vertices = filter.sharedMesh.vertices;
-            Color[] colors = filter.sharedMesh.colors;
-            bool hasColors = colors != null && colors.Length == vertices.Length;
-            if (!hasColors)
-            {
-                colors = new Color[vertices.Length];
-                for (int i = 0; i < vertices.Length; i++)
-                {
-                    colors[i] = Color.white;
-                }
-            }
-
-            for (int i = 0; i < vertices.Length; i++)
-            {
-                Vector3 worldPos = filter.transform.TransformPoint(vertices[i]);
-                colors[i].a = HasObstacleAbove(worldPos) ? 0f : 1f;
-            }
-
-            filter.sharedMesh.colors = colors;
-            _processedGroundMeshes.Add(filter.sharedMesh);
-        }
-
         public void Apply(Material grassMaterial, Dictionary<Material, Material> clonedMaterials, HashSet<string> loggedAffected)
         {
             _clonedMaterials = clonedMaterials;
@@ -222,7 +148,6 @@ namespace lavShaders
                     }
                     if (changed)
                     {
-                        ApplyVertexObstacleMask(renderer);
                         renderer.sharedMaterials = mats;
                     }
                 }
@@ -250,7 +175,6 @@ namespace lavShaders
 
                 if (changed)
                 {
-                    ApplyVertexObstacleMask(renderer);
                     renderer.sharedMaterials = mats;
                     continue;
                 }
@@ -285,7 +209,6 @@ namespace lavShaders
                         }
                         if (combinedChanged)
                         {
-                            ApplyVertexObstacleMask(renderer);
                             renderer.sharedMaterials = mats;
                         }
                     }

@@ -48,7 +48,6 @@ Shader "EclipseGrass"
             TEXTURE2D_ARRAY(_BaseMap_Atlas);
             SAMPLER(sampler_BaseMap_Atlas);
 
-
             struct Attributes
             {
                 float4 positionOS : POSITION;
@@ -89,6 +88,7 @@ Shader "EclipseGrass"
                 float4 positionCS : SV_POSITION;
                 float4 color : COLOR;
                 float3 uv : TEXCOORD0;
+                float bladeT : TEXCOORD1;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -136,7 +136,8 @@ Shader "EclipseGrass"
             {
                 TessFactors f;
                 float3 faceNormal = normalize(patch[0].normalWS + patch[1].normalWS + patch[2].normalWS);
-                float tess = (faceNormal.y < 0.75) ? 1.0 : max(1.0, _TessellationFactor);
+                float camDist = distance(patch[0].positionWS, _WorldSpaceCameraPos);
+                float tess = (faceNormal.y < 0.75 || camDist > 22.0) ? 1.0 : max(1.0, _TessellationFactor);
 
                 f.edge[0] = tess;
                 f.edge[1] = tess;
@@ -178,19 +179,20 @@ Shader "EclipseGrass"
                 return output;
             }
 
-            g2f CreateVertex(float3 positionWS, float4 color, float3 uv, d2g templateVert)
+            g2f CreateVertex(float3 positionWS, float4 color, float3 uv, d2g templateVert, float bladeT)
             {
                 g2f output = (g2f)0;
                 UNITY_TRANSFER_VERTEX_OUTPUT_STEREO(templateVert, output);
                 output.positionCS = TransformWorldToHClip(positionWS);
                 output.color = color;
                 output.uv = uv;
+                output.bladeT = bladeT;
                 return output;
             }
 
-            g2f CreateVertex(float3 positionWS, float3 uv, d2g templateVert)
+            g2f CreateVertex(float3 positionWS, float3 uv, d2g templateVert, float bladeT)
             {
-                return CreateVertex(positionWS, templateVert.color, uv, templateVert);
+                return CreateVertex(positionWS, templateVert.color, uv, templateVert, bladeT);
             }
 
             [maxvertexcount(36)]
@@ -207,9 +209,9 @@ Shader "EclipseGrass"
                 float3 b = v1.positionWS;
                 float3 c = v2.positionWS;
 
-                outStream.Append(CreateVertex(a, v0.uv, v0));
-                outStream.Append(CreateVertex(b, v1.uv, v1));
-                outStream.Append(CreateVertex(c, v2.uv, v2));
+                outStream.Append(CreateVertex(a, v0.uv, v0, 0.0));
+                outStream.Append(CreateVertex(b, v1.uv, v1, 0.0));
+                outStream.Append(CreateVertex(c, v2.uv, v2, 0.0));
                 outStream.RestartStrip();
 
                 float3 faceNormal = normalize(v0.normalWS + v1.normalWS + v2.normalWS);
@@ -248,43 +250,43 @@ Shader "EclipseGrass"
                     float3 windOffset = float3(
                         wave * _WindStrength * 0.25 * heightScale,
                         0.0,
-cos(_Time.y * _WindSpeed * 0.85 + p.z * 1.4) * _WindStrength * 0.15 * heightScale
-);
-float3 baseLeft = p - side * halfW;
-float3 baseRight = p + side * halfW;
-float3 tip = p + faceNormal * (_GrassHeight * heightScale) + windOffset;
-outStream.Append(CreateVertex(baseLeft, _BottomColor, blade_uv, v0));
-outStream.Append(CreateVertex(baseRight, _BottomColor, blade_uv, v0));
-outStream.Append(CreateVertex(tip, _TopColor, blade_uv, v0));
-outStream.RestartStrip();
-}
-}
-half4 frag(g2f input) : SV_Target
-{
-UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-half3 surfaceCol;
-if (_UseAtlas > 0.5)
-{
-float slice = (_BaseMap_AtlasSliceSource > 0.5) ? round(input.uv.z) : round(_BaseMap_AtlasSlice);
-surfaceCol = SAMPLE_TEXTURE2D_ARRAY_LOD(_BaseMap_Atlas, sampler_BaseMap_Atlas, input.uv.xy, slice, 0).rgb;
-}
-else
-{
-surfaceCol = SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, input.uv.xy, 0).rgb;
-}
-surfaceCol *= _BaseColor.rgb;
-half3 finalColor;
-if (distance(input.color.rgb, _BottomColor.rgb) < 0.01)
-{
-finalColor = surfaceCol * _RootDarkness;
-}
-else
-{
-finalColor = saturate(surfaceCol * _TipBrightness);
-}
-return half4(finalColor, 1.0);
-}
-ENDHLSL
-}
-}
+                        cos(_Time.y * _WindSpeed * 0.85 + p.z * 1.4) * _WindStrength * 0.15 * heightScale
+                    );
+
+                    float3 baseLeft = p - side * halfW;
+                    float3 baseRight = p + side * halfW;
+                    float3 tip = p + faceNormal * (_GrassHeight * heightScale) + windOffset;
+
+                    outStream.Append(CreateVertex(baseLeft, _BottomColor, blade_uv, v0, 0.0));
+                    outStream.Append(CreateVertex(baseRight, _BottomColor, blade_uv, v0, 0.0));
+                    outStream.Append(CreateVertex(tip, _TopColor, blade_uv, v0, 1.0));
+                    outStream.RestartStrip();
+                }
+            }
+
+            half4 frag(g2f input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
+                half3 surfaceCol;
+                if (_UseAtlas > 0.5)
+                {
+                    float slice = (_BaseMap_AtlasSliceSource > 0.5) ? round(input.uv.z) : round(_BaseMap_AtlasSlice);
+                    surfaceCol = SAMPLE_TEXTURE2D_ARRAY_LOD(_BaseMap_Atlas, sampler_BaseMap_Atlas, input.uv.xy, slice, 0).rgb;
+                }
+                else
+                {
+                    surfaceCol = SAMPLE_TEXTURE2D_LOD(_BaseMap, sampler_BaseMap, input.uv.xy, 0).rgb;
+                }
+
+                surfaceCol *= _BaseColor.rgb;
+
+                half3 finalColor;
+                float shade = lerp(_RootDarkness, _TipBrightness, pow(saturate(input.bladeT), 0.75));
+                finalColor = saturate(surfaceCol * shade);
+                return half4(finalColor, 1.0);
+            }
+            ENDHLSL
+        }
+    }
 }
